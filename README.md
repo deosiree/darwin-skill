@@ -1,166 +1,100 @@
-<div align="right">
+## 达尔文式技能优化
 
-**[English](README_EN.md)** | 中文
+本套件采用**本地中文模式**：
+- `frontmatter.name` 使用中文：`达尔文式技能优化`
+- `frontmatter.description` 使用中文触发描述
 
-</div>
+这个 skill 的定位不是“自动乱改别人的 skill”，而是把 skill 优化变成**有基线、有试跑、有回滚、有人类检查点**的受控实验流程。
 
-![达尔文.skill](assets/banner.svg)
+## 当前建议
 
-<p align="center">
-  <img src="assets/hero.gif" alt="Darwin Skill Animation" />
-  <br/>
-  <sub>动画由 <a href="https://github.com/alchaincyf/huashu-design">huashu-design</a> skill 制作</sub>
-</p>
+现在的 `darwin-skill` 已经从旧式单主文件展示结构，收敛为更适合本地仓库复用的中文 skill 套件。推荐使用顺序：
 
-<div align="center">
+1. 先跑 `evaluate-only`
+2. 再跑 `controlled-trial`
+3. 最后再决定是否进入 `optimize`
 
-# 达尔文.skill
+第一次使用时，不建议直接“优化所有 skills”。
 
-**像训练模型一样优化你的 Agent Skills。**
+## 目录职责
 
-受 [Andrej Karpathy 的 autoresearch](https://github.com/karpathy/autoresearch) 启发，将自主实验循环从模型训练搬到 Skill 优化领域。一个只能向前转的棘轮。
+- `SKILL.md`
+  - 只保留 agent 每次激活都必须看到的执行规则、评分口径和门禁。
+- `template/`
+  - 放真实受控试跑模板，供人类仿写或复用。
+- `templates/`
+  - 保留原有结果卡片 HTML 模板，属于视觉产物模板，不等于标准 skill 的 `template/`。
+- `assets/`
+  - 放 frontmatter 模板、few-shot 入口和试跑检查清单。
+- `references/`
+  - 放写 skill 规范摘要、达尔文方法论、路径兼容策略等长说明。
+- `evals/`
+  - 放 should-trigger / should-not-trigger / acceptance checks。
+- `docs/`
+  - 保留对外展示页面与静态文档。
+- `scripts/`
+  - 保留结果卡片截图脚本等辅助工具。
 
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
-[![Agent Skill](https://img.shields.io/badge/Agent%20Skill-Compatible-blueviolet)](https://skills.sh)
-[![Skills](https://img.shields.io/badge/skills.sh-Compatible-green)](https://skills.sh)
+## 为什么要新增标准 `template/`
 
-```
-npx skills add alchaincyf/darwin-skill
-```
+旧版 `darwin-skill` 有 `templates/`，但它服务的是**成果卡片可视化**，不是 skill 的 few-shot 或试跑模板。  
+本轮新增的 `template/受控试跑/` 用于回答另外一个问题：第一次真实落地时，怎么做一轮安全、可复盘的 baseline 试跑。
 
-</div>
+## 受控试跑模板
 
----
+入口：`[[template/受控试跑/README.md]]`
 
-## 核心循环
+这套模板至少包含：
+- `test-prompts.json`
+- `results.tsv`
+- `baseline-report.md`
 
-![Core Loop](assets/chart-loop.png)
+它们的目的不是展示，而是让维护者快速复用一次“仅评估不改”的真实试跑。
 
----
+## few-shot 入口
 
-## 为什么做这个
+入口：`[[assets/few-shot-example/README.md]]`
 
-Agent Skill 生态在快速扩张。Claude Code、Codex、OpenClaw、Trae、CodeBuddy 等工具都支持 SKILL.md 格式。当你有 10 个 Skills 时可以手动维护；当你有 60+ 个 Skills 时，你需要一个系统。
+few-shot 不再另造一套独立说明，而是直接指向受控试跑模板和一个最小 target skill 示例。这样能避免 few-shot 和真实模板长期分叉。
 
-传统的 Skill 审查是**纯结构性的**：检查格式对不对、步骤有没有编号、路径能不能访问。但一个格式完美的 Skill，跑出来的效果可能很差。
+## 路径兼容策略
 
-达尔文.skill 同时评估**结构质量**和**实际效果**，然后只保留真正有改进的修改。
+旧版内容大量假设 `.claude/skills/...`。本地落地时改成更中性的发现顺序：
 
----
+1. 用户显式提供路径
+2. 当前仓库 `.cursor/**/SKILL.md`
+3. 当前仓库 `.claude/**/SKILL.md`
+4. 已知 skills 根目录
 
-## 从 autoresearch 到 Skill Optimizer
+细节见 `[[references/darwin-methodology.md]]`。
 
-这个项目直接受 Karpathy autoresearch 启发。autoresearch 的做法是：写一个 `program.md` 定义目标和约束，让 agent 自主生成和测试代码变更，只保留可测量的改进。
+## 结果卡片资产
 
-我们把同样的思路搬到了 Skill 优化：
+以下资产保留，不参与主 `SKILL.md` 激活上下文：
+- `templates/result-card.html`
+- `templates/result-card-dark.html`
+- `templates/result-card-white.html`
+- `scripts/screenshot.mjs`
 
-| autoresearch | 达尔文.skill | 为什么这样映射 |
-|:---|:---|:---|
-| `program.md` | 本 SKILL.md | 定义评估标准和约束规则 |
-| `train.py` | 每个待优化的 SKILL.md | 被优化的资产，每次实验只改它 |
-| `val_bpb` | 8 维加权总分（满分100） | 可量化的优化目标 |
-| `git ratchet` | keep / revert 机制 | 只保留有改进的 commit |
-| `test set` | test-prompts.json | 验证改进是否真的有效 |
-| 全自主运行 | **人在回路** | Skill 的好坏比 loss 更微妙，需要人的判断 |
+这部分现在属于“实现层资产”，而不是“主规则正文”。
 
----
+## 使用示例
 
-## 五条核心原则
-
-| # | 原则 | 说明 |
-|:---|:---|:---|
-| 01 | **单一可编辑资产** | 每次只改一个 SKILL.md，变量可控，改进可归因 |
-| 02 | **双重评估** | 结构评分（静态分析）+ 效果验证（跑测试看输出） |
-| 03 | **棘轮机制** | 只保留改进，自动回滚退步，分数只升不降 |
-| 04 | **独立评分** | 评分用子 agent，避免「自己改自己评」的偏差 |
-| 05 | **人在回路** | 每个 Skill 优化完后暂停，用户确认再继续下一个 |
-
----
-
-## 8 维度评估体系
-
-总分 100。结构维度靠静态分析（60分），效果维度必须实测（40分）。
-
-![Evaluation Rubric](assets/chart-rubric.png)
-
-> 实测表现权重最高（25分）。Skill 写得再漂亮，跑出来效果不好就是零。
-
----
-
-## 优化循环：5 个阶段
-
-系统在每个阶段内自主运行，但在阶段之间暂停等待人类确认。
-
-![Optimization Lifecycle](assets/chart-phases.png)
-
-**Phase 2 的核心逻辑**：
-
-1. 找出得分最低的维度
-2. 针对该维度生成 1 个具体改进方案
-3. 编辑 SKILL.md，git commit
-4. 子 agent 独立重新评分
-5. 新分 > 旧分 → 保留；否则 → git revert
-6. 每个 Skill 完成后暂停，展示 diff + 分数变化，等用户确认
-
----
-
-## 棘轮机制
-
-分数只能上升。每一轮要么改进 Skill，要么干净地回滚。不会随时间积累局部退化。
-
-![Ratchet Mechanism](assets/chart-ratchet.png)
-
-轮次 2 的 75 分低于当前最优的 78 分，被自动回滚。有效基线始终锁定在 78，后续改进从 78 继续。
-
----
-
-## 快速开始
-
-```bash
-npx skills add alchaincyf/darwin-skill
+### 仅评估不改
+```text
+使用达尔文式技能优化评估 .cursor/nebula-skills/gen-perms-apis/SKILL.md，
+输出 baseline 分数、最弱维度和建议测试提示词，不要改文件。
 ```
 
-安装后在任何支持 Skill 的 Agent 工具中说「优化所有skills」或「优化某个skill」就行。
+### 受控试跑
+```text
+使用达尔文式技能优化对 .cursor/md-skills/gen-README/SKILL.md 做一次受控试跑，
+只跑 1 个 skill，允许 dry_run，不进入自动 commit / revert。
+```
 
-无法访问 GitHub 的朋友，可以直接下载 zip 包：[darwin-skill.zip](https://pub-161ae4b5ed0644c4a43b5c6412287e03.r2.dev/skills/darwin-skill.zip)，解压后把 SKILL.md 放到 `~/.claude/skills/darwin-skill/` 目录即可。
+## 当前验收标准
 
----
-
-## 设计灵感
-
-这个项目的设计直接受 **Andrej Karpathy 的 [autoresearch](https://github.com/karpathy/autoresearch)** 启发。
-
-核心机制完全相同：**只保留可测量的改进，其余全部回滚。**
-
----
-
-## 关于作者
-
-| | |
-|:---|:---|
-| 🌐 官网 | [bookai.top](https://bookai.top) · [huasheng.ai](https://www.huasheng.ai) |
-| 𝕏 Twitter | [@AlchainHust](https://x.com/AlchainHust) |
-| 📺 B站 | [花叔](https://space.bilibili.com/14097567) |
-| ▶️ YouTube | [@Alchain](https://www.youtube.com/@Alchain) |
-| 📕 小红书 | [花叔](https://www.xiaohongshu.com/user/profile/5abc6f17e8ac2b109179dfdf) |
-| 💬 公众号 | 微信搜「花叔」 |
-
----
-
-## 许可证
-
-MIT
-
----
-
-<div align="center">
-
-**[女娲](https://github.com/alchaincyf/nuwa-skill)** 造 Skill。<br>
-**达尔文** 让 Skill 进化。<br><br>
-*只保留改进，时间就站在你这边。*
-
-<br>
-
-MIT License © [花叔 Huashu](https://github.com/alchaincyf)
-
-</div>
+- 主 `SKILL.md` 明显瘦身，不再承载展示层大段内容
+- 存在 `references/`、`evals/`、标准 `template/`、`assets/few-shot-example/`
+- 不再硬编码 `.claude/skills` 为唯一落地路径
+- 可以先完成一次单 skill 的 `evaluate-only` 或 `controlled-trial`

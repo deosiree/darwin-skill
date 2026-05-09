@@ -8,14 +8,27 @@
  * - 2x deviceScaleFactor，输出高清图
  * - 只截 .card 元素，无多余背景
  * - 等待字体加载完成
- * - 截完自动用 open 命令打开图片
+ * - 尝试跨平台打开截图结果
  */
 
 import { createRequire } from 'module';
+import os from 'os';
 const require = createRequire(import.meta.url);
 
-// 使用全局安装的 playwright-core
-const pw = require('/Users/alchain/.npm-global/lib/node_modules/playwright/node_modules/playwright-core');
+function loadPlaywright() {
+  const candidates = ['playwright', 'playwright-core'];
+  for (const name of candidates) {
+    try {
+      return require(name);
+    } catch {}
+  }
+
+  throw new Error(
+    '未找到 playwright 或 playwright-core。请先在当前环境安装 playwright，再运行截图脚本。'
+  );
+}
+
+const pw = loadPlaywright();
 
 const htmlPath = process.argv[2] || new URL('../templates/result-card.html', import.meta.url).pathname;
 const outputPath = process.argv[3] || new URL('../templates/result-card.png', import.meta.url).pathname;
@@ -58,7 +71,14 @@ async function screenshot() {
 
   // 自动打开图片
   const { execSync } = require('child_process');
-  execSync(`open "${outputPath}"`);
+  const platform = os.platform();
+  if (platform === 'darwin') {
+    execSync(`open "${outputPath}"`);
+  } else if (platform === 'win32') {
+    execSync(`powershell -NoProfile -Command Start-Process -FilePath '${outputPath}'`);
+  } else if (platform === 'linux') {
+    execSync(`xdg-open "${outputPath}"`);
+  }
 }
 
 screenshot().catch(err => {
